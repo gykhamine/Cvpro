@@ -88,7 +88,7 @@ function dessiner(){const r=reponses();toiles.forEach((c,i)=>apercu(c.getContext
 async function generer(){
   if(!lire.name()){etat.textContent=C.nom_requis;etat.scrollIntoView({block:'center'});return}
   dessiner();
-  sortie.value=JSON.stringify({design:modele,...reponses()});sortie.hidden=false;sortie.select();
+  sortie.value=JSON.stringify({client:C.client,design:modele,...reponses()});sortie.hidden=false;sortie.select();
   let ok=false;try{await navigator.clipboard.writeText(sortie.value);ok=true}catch(e){try{ok=document.execCommand('copy')}catch(x){}}
   sortie.hidden=ok;etat.textContent=ok?C.copie:C.copier;etat.scrollIntoView({block:'center'})}
 toiles&&(D.photo_actuelle?voir(D.photo_actuelle):dessiner());

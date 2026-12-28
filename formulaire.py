@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from commun import envoyer_page, t
-from cvpro.donnees import AREAS, DESIGNS, FIELDS, LISTS, charger
+from cvpro.donnees import AREAS, DESIGNS, FIELDS, LISTS, charger, vide
 
 EN = ["Full name", "Title / target job", "E-mail", "Phone", "Address", "About me"]
 EN_LISTES = {"exp": ("Experience", ["Position", "Company", "Period", "Description"]),
@@ -14,12 +14,28 @@ EN_ZONES = ["Skills", "Languages", "Interests"]
 
 ICI = Path(__file__).parent
 
+# Changer de client reconstruit le formulaire avec son CV, sans quitter la page.
+CHOIX_CLIENT = """const s=document.getElementById('client');
+for(const [v,n] of [['',C.nouveau],...Object.keys(C.clients).map(k=>[k,k])])s.add(new Option(n,v));
+s.value=C.client;s.onchange=()=>{C.client=s.value;C.donnees=C.clients[s.value]||C.vierge;
+const f=document.getElementById('f');f.replaceWith(f.cloneNode(false));lancer()};lancer();"""
+
 
 def envoyer_formulaire():
     d = charger()
-    donnees = dict(d, photo_actuelle=d["photo"], photo="", taille=f'{d["taille"]:.1f}')
+    from clients import dossier, tous
+
+    def pour_page(d):
+        return dict(d, photo_actuelle=d["photo"], photo="", taille=f'{d["taille"]:.1f}')
+
+    fiches = tous()
+    actuel = dossier(d["name"]) if d["name"] else ""
+    donnees = pour_page(d)
     config = {
         "donnees": donnees, "modeles": DESIGNS,
+        "client": actuel if actuel in fiches else "", "vierge": pour_page(vide()),
+        "clients": {nom: pour_page(x) for nom, x in fiches.items()},
+        "libelle_client": "Client", "nouveau": t("Nouveau client", "New client"),
         "vous": t("Vos informations", "Your details"), "apparence": t("Apparence", "Appearance"),
         "profil": t("Profil", "Profile"), "generer": t("Générer mon CV", "Generate my CV"),
         "options": [
@@ -48,8 +64,8 @@ def envoyer_formulaire():
     css = (ICI / "formulaire.css").read_text(encoding="utf-8")
     js = (ICI / "formulaire.js").read_text(encoding="utf-8")
     envoyer_page('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
-                 f'<style>{css}</style><h1>{t("Votre CV", "Your CV")}</h1><form id="f" onsubmit="return false"></form>'
-                 f'<script>const C={brut};{js}</script>', "CV")
+                 f'<style>{css}</style><h1>{t("Votre CV", "Your CV")}</h1><label>{config["libelle_client"]}<select id="client"></select></label><form id="f" onsubmit="return false"></form>'
+                 f'<script>const C={brut};function lancer(){{{js}}}{CHOIX_CLIENT}</script>', "CV")
 
 
 def appliquer(texte):
@@ -57,8 +73,9 @@ def appliquer(texte):
     import io
     import re
     from cvpro import photo
+    from clients import lire
     r = json.loads(texte)
-    d = charger()
+    d = lire(r["client"]) if "client" in r else charger()
     for cle, *_ in FIELDS + AREAS:
         d[cle] = str(r[cle])
     for cle in LISTS:

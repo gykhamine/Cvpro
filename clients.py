@@ -3,31 +3,29 @@ import json
 import re
 from pathlib import Path
 
-from commun import choisir, t
-from cvpro.donnees import charger, enregistrer, vide
+from cvpro.donnees import vide
 
 CLIENTS = Path("clients")
 
 
+def dossier(nom):
+    return re.sub(r"[^\w-]+", "_", nom).strip("_") or "sans_nom"
+
+
 def garder(d):
-    nom = re.sub(r"[^\w-]+", "_", d["name"]).strip("_") or "sans_nom"
+    nom = dossier(d["name"])
     (CLIENTS / nom).mkdir(parents=True, exist_ok=True)
     (CLIENTS / nom / "cv.txt").write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
-def selectionner():
-    """Charge le client choisi (ou un CV vide) avant d'ouvrir le formulaire."""
-    fiches = sorted(CLIENTS.glob("*/cv.txt"))
-    if not fiches:
-        d = charger()
-        if d["name"].strip():
-            garder(d)
-            fiches = sorted(CLIENTS.glob("*/cv.txt"))
-    if not fiches:
-        return
-    noms = [t("Nouveau client", "New client")] + [f.parent.name for f in fiches]
-    n = choisir("Client", noms, 0)
+def lire(nom):
+    """Le CV d'un client, ou un CV vide."""
     d = vide()
-    if n:
-        d.update(json.loads(fiches[n - 1].read_text(encoding="utf-8")))
-    enregistrer(d)
+    fiche = CLIENTS / dossier(nom) / "cv.txt"
+    if nom and fiche.is_file():
+        d.update(json.loads(fiche.read_text(encoding="utf-8")))
+    return d
+
+
+def tous():
+    return {f.parent.name: lire(f.parent.name) for f in sorted(CLIENTS.glob("*/cv.txt"))}
