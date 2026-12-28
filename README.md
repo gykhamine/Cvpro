@@ -22,4 +22,4 @@ Les données sont enregistrées dans `~/.local/share/cvpro/donnees.json`.
 
 ## Application mobile
 
-Les boutons sont dans `actions/`. Les exports arrivent dans l'onglet Canal.
+Les boutons sont dans `actions/`. « 0_creer_mon_cv » et les boutons 1 à 6 ouvrent le formulaire, sans question ; la page crée le PDF et donne le lien. Les exports arrivent aussi dans l'onglet Canal.

@@ -39,6 +39,15 @@ def envoyer_page(source, titre='page'):
     return cible
 
 
+def donnees(defaut=None):
+    import json, os
+    chemin = os.environ.get('SERENA_DONNEES')
+    if not chemin or not os.path.isfile(chemin):
+        return defaut
+    with open(chemin, encoding='utf-8') as f:
+        return json.load(f)
+
+
 def parler(texte, voix=''):
     import json, os, time
     canal = os.environ.get('SERENA_CANAL') or os.path.abspath('canal_serena')
