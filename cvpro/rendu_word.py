@@ -7,7 +7,7 @@ from docx.oxml.ns import qn
 from docx.oxml.parser import OxmlElement
 from docx.shared import Emu, Pt, RGBColor, Twips
 
-from cvpro.donnees import AREAS, DESIGNS, LISTS, contacts, lignes, rangees
+from cvpro.donnees import AREAS, DESIGNS, LISTS, apparence, contacts, lignes, rangees
 from cvpro.mise_en_page import sombre
 from cvpro.photo import cadrer
 
@@ -35,9 +35,10 @@ class RenduWord:
     def __init__(self, d):
         self.d = d
         self.design = DESIGNS[d["design"]]
-        self.police = "Times New Roman" if self.design.get("serif") else "Arial"
+        famille, rond = apparence(d, self.design)
+        self.police = {"sans": "Arial", "serif": "Times New Roman", "mono": "Courier New"}[famille]
         self.centre = bool(self.design.get("center"))
-        self.photo = cadrer(d, self.design["round"])
+        self.photo = cadrer(d, rond)
 
     def para(self, cible, s, taille=10, gras=False, couleur="#1c232b", centre=None,
              apres=60, trame=None, filet=None):
@@ -58,7 +59,7 @@ class RenduWord:
                 run.add_break()
             run.add_text(morceau)
             run.bold = gras
-            run.font.size = Pt(taille)
+            run.font.size = Pt(taille * self.d["taille"])
             run.font.name = self.police
             run.font.color.rgb = RGBColor.from_string(couleur[1:].upper())
         return p

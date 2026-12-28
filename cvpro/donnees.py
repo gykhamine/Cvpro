@@ -26,11 +26,19 @@ AREAS = [("skills", "Compétences (une par ligne)"), ("langs", "Langues (une par
 
 def vide():
     d = {"design": 0, "accent": "#1f6f8b", "side": "#1f3a5f",
+         "police": "auto", "taille": 1.0, "forme": "auto",
          "zoom": 1.0, "px": 0.5, "py": 0.5, "photo": "",
          "exp": [["", "", "", ""]], "edu": [["", "", "", ""]]}
     for cle, *_ in FIELDS + AREAS:
         d[cle] = ""
     return d
+
+
+def apparence(d, design):
+    """Police et forme de photo : le choix de la personne, sinon celui du modèle."""
+    famille = d["police"] if d["police"] != "auto" else "serif" if design.get("serif") else "sans"
+    rond = design["round"] if d["forme"] == "auto" else d["forme"] == "rond"
+    return famille, rond
 
 
 def lignes(d, cle):

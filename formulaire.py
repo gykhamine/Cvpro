@@ -1,6 +1,7 @@
 """Page formulaire : toucher un modèle valide et copie les réponses."""
 import base64
 import json
+from pathlib import Path
 
 from commun import envoyer_page, t
 from cvpro.donnees import AREAS, DESIGNS, FIELDS, LISTS, charger
@@ -10,74 +11,23 @@ EN_LISTES = {"exp": ("Experience", ["Position", "Company", "Period", "Descriptio
              "edu": ("Education", ["Degree", "School", "Period", "Description"])}
 EN_ZONES = ["Skills", "Languages", "Interests"]
 
-JS = """
-const $=(p,n,a={})=>{const e=Object.assign(document.createElement(n),a);p.append(e);return e};
-const f=document.getElementById('f'), D=C.donnees, lire={};
-function champ(p,libelle,valeur,long){const l=$(p,'label',{textContent:libelle});
-  const e=$(l,long?'textarea':'input',{value:valeur||''});if(long)e.rows=4;return e}
-for(const [cle,libelle,long] of C.champs){const e=champ(f,libelle,D[cle],long);lire[cle]=()=>e.value.trim()}
-function groupe(titre,depart,creer){const s=$(f,'fieldset');$(s,'legend',{textContent:titre});
-  const boite=$(s,'div'),liste=[];
-  const ajouter=v=>{const d=$(boite,'div',{className:'bloc'}),item={lire:creer(d,v)};liste.push(item);
-    $(d,'button',{type:'button',textContent:C.retirer,onclick:()=>{d.remove();liste.splice(liste.indexOf(item),1)}})};
-  (depart.length?depart:[null]).forEach(ajouter);
-  $(s,'button',{type:'button',textContent:C.ajouter,onclick:()=>ajouter(null)});
-  return ()=>liste.map(i=>i.lire())}
-for(const [cle,titre,noms] of C.listes){const g=groupe(titre,D[cle].filter(r=>r.some(x=>x)),(d,v)=>{
-    const c=noms.map((n,i)=>champ(d,n,v&&v[i],i===3));return ()=>c.map(e=>e.value.trim())});
-  lire[cle]=()=>g().filter(r=>r.some(x=>x))}
-for(const [cle,titre] of C.zones){const g=groupe(titre,D[cle].split('\\n').filter(x=>x),(d,v)=>{
-    const e=champ(d,titre,v);return ()=>e.value.trim()});lire[cle]=()=>g().filter(x=>x).join('\\n')}
-for(const [cle,libelle] of C.couleurs){const e=champ(f,libelle,'');e.type='color';e.value=D[cle];lire[cle]=()=>e.value}
-let photo='';const p=champ(f,C.photo,'');p.type='file';p.accept='image/*';
-p.onchange=async()=>{const i=await createImageBitmap(p.files[0]),k=Math.min(1,600/Math.max(i.width,i.height));
-  const c=Object.assign(document.createElement('canvas'),{width:i.width*k,height:i.height*k});
-  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
-  x.drawImage(i,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.8).split(',')[1]};
-let retirer;if(D.a_photo){const l=$(f,'label',{textContent:C.retirer_photo});retirer=$(l,'input',{type:'checkbox'})}
-$(f,'h2',{textContent:C.choisir});const g=$(f,'div',{className:'grille'});
-C.modeles.forEach((m,n)=>{const b=$(g,'button',{type:'button'});
-  if(m.image)$(b,'img',{src:'data:image/png;base64,'+m.image,alt:m.nom});
-  $(b,'span',{textContent:m.nom});b.onclick=()=>valider(n,b)});
-const etat=$(f,'p'),sortie=$(f,'textarea',{readOnly:true,hidden:true,rows:4});
-async function valider(n,b){
-  if(!lire.name()){etat.textContent=C.nom_requis;etat.scrollIntoView();return}
-  const r={design:n,photo:retirer&&retirer.checked?'-':photo};for(const k in lire)r[k]=lire[k]();
-  g.querySelectorAll('button').forEach(x=>x.classList.toggle('choisi',x===b));
-  sortie.value=JSON.stringify(r);sortie.hidden=false;sortie.select();
-  let ok=false;try{await navigator.clipboard.writeText(sortie.value);ok=true}
-  catch(e){try{ok=document.execCommand('copy')}catch(x){}}
-  etat.textContent=ok?C.copie:C.copier;etat.scrollIntoView()}
-"""
-
-CSS = """body{font-family:sans-serif;margin:12px;max-width:640px}
-label{display:block;margin:8px 0}input,textarea{display:block;width:100%;box-sizing:border-box;font:inherit;padding:8px}
-input[type=checkbox]{width:auto}input[type=color]{height:44px}
-.bloc{border-bottom:1px solid #bbb;padding-bottom:8px}button{font:inherit;padding:10px;margin:4px 0}
-.grille{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grille img{width:100%;display:block}
-.choisi{outline:4px solid #1f6f8b}"""
-
-
-def vignettes(d):
-    """Première page de chaque modèle ; sans PyMuPDF, les noms seuls."""
-    if not d["name"].strip():
-        d = dict(d, name="Alex Martin", title=t("Exemple", "Sample"), skills="Python\nLinux")
-    for i, m in enumerate(DESIGNS):
-        image = ""
-        try:
-            from cvpro.rendu_pdf import pages_png
-            image = base64.b64encode(pages_png(dict(d, design=i), 0.5)[0]).decode()
-        except Exception as erreur:
-            print(f"{m['n']} : {erreur}")
-        yield {"nom": m["n"], "image": image}
+ICI = Path(__file__).parent
 
 
 def envoyer_formulaire():
     d = charger()
-    modeles = list(vignettes(d))
-    donnees = dict(d, a_photo=bool(d["photo"]), photo="")
+    donnees = dict(d, photo_actuelle=d["photo"], photo="", taille=f'{d["taille"]:.1f}')
     config = {
-        "donnees": donnees, "modeles": modeles,
+        "donnees": donnees, "modeles": DESIGNS,
+        "vous": t("Vos informations", "Your details"), "apparence": t("Apparence", "Appearance"),
+        "profil": t("Profil", "Profile"), "recalculer": t("Recalculer l'aperçu", "Refresh preview"),
+        "options": [
+            ("police", t("Police", "Font"), [("auto", t("Celle du modèle", "Template default")), ("sans", "Helvetica"),
+                                             ("serif", "Times"), ("mono", "Courier")]),
+            ("taille", t("Taille du texte", "Text size"), [("0.9", t("Petite", "Small")), ("1.0", t("Normale", "Normal")),
+                                                          ("1.1", t("Grande", "Large"))]),
+            ("forme", t("Forme de la photo", "Photo shape"), [("auto", t("Celle du modèle", "Template default")),
+                                                             ("rond", t("Ronde", "Round")), ("carre", t("Carrée", "Square"))])],
         "champs": [(c, t(fr, EN[i]), long) for i, (c, fr, long) in enumerate(FIELDS)],
         "listes": [(c, t(fr, EN_LISTES[c][0]), [t(n, EN_LISTES[c][1][i]) for i, n in enumerate(noms)])
                    for c, (fr, noms) in LISTS.items()],
@@ -94,9 +44,11 @@ def envoyer_formulaire():
                     "Copy all the text below, then run “Submit the form”."),
     }
     brut = json.dumps(config, ensure_ascii=False).replace("<", "\\u003c")
+    css = (ICI / "formulaire.css").read_text(encoding="utf-8")
+    js = (ICI / "formulaire.js").read_text(encoding="utf-8")
     envoyer_page('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
-                 f'<style>{CSS}</style><h1>CV</h1><form id="f" onsubmit="return false"></form>'
-                 f'<script>const C={brut};{JS}</script>', "CV")
+                 f'<style>{css}</style><h1>{t("Votre CV", "Your CV")}</h1><form id="f" onsubmit="return false"></form>'
+                 f'<script>const C={brut};{js}</script>', "CV")
 
 
 def appliquer(texte):
@@ -114,6 +66,10 @@ def appliquer(texte):
         if re.fullmatch("#[0-9a-fA-F]{6}", r[cle]):
             d[cle] = r[cle]
     d["design"] = min(len(DESIGNS) - 1, max(0, int(r["design"])))
+    for cle, permis in (("police", ("auto", "sans", "serif", "mono")), ("forme", ("auto", "rond", "carre"))):
+        if r[cle] in permis:
+            d[cle] = r[cle]
+    d["taille"] = min(1.1, max(0.9, float(r["taille"])))
     if r["photo"] == "-":
         d["photo"] = ""
     elif r["photo"]:

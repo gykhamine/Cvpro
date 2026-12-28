@@ -4,11 +4,12 @@ import unicodedata
 
 from reportlab.pdfbase.pdfmetrics import stringWidth
 
-from cvpro.donnees import AREAS, DESIGNS, H, LISTS, W, contacts, lignes, rangees
+from cvpro.donnees import AREAS, DESIGNS, H, LISTS, W, apparence, contacts, lignes, rangees
 from cvpro.photo import cadrer
 
 POLICES = {"sans": "Helvetica", "sansB": "Helvetica-Bold",
-           "serif": "Times-Roman", "serifB": "Times-Bold"}
+           "serif": "Times-Roman", "serifB": "Times-Bold",
+           "mono": "Courier", "monoB": "Courier-Bold"}
 HORS_JEU = re.compile(r"[^\n\x20-\x7e\xa0-\xff€‘’“”–—•…œŒ]")
 
 
@@ -42,8 +43,8 @@ class MiseEnPage:
     def __init__(self, d):
         self.d = d
         self.design = DESIGNS[d["design"]]
-        self.famille = "serif" if self.design.get("serif") else "sans"
-        self.photo = cadrer(d, self.design["round"])
+        self.famille, rond = apparence(d, self.design)
+        self.photo = cadrer(d, rond)
         self.pages = []
 
     # ---------- primitives ----------
@@ -92,6 +93,7 @@ class MiseEnPage:
     def texte(self, c, s, taille=10, gras=False, couleur=None, centre=False, marge=0):
         if not s or not str(s).strip():
             return
+        taille *= self.d["taille"]
         police = POLICES[self.famille + ("B" if gras else "")]
         for ligne in self.couper(s, police, taille, c.w):
             self.place(c, taille * 1.35)
