@@ -4,7 +4,22 @@ function champ(p,libelle,valeur,long){const l=$(p,'label',{textContent:libelle})
   const e=$(l,long?'textarea':'input',{value:valeur??''});if(long)e.rows=4;return e}
 const bloc=titre=>{const s=$(f,'fieldset');$(s,'legend',{textContent:titre});return s};
 const moi=bloc(C.vous);
-for(const [cle,libelle,long] of C.champs){const e=champ(moi,libelle,D[cle],long);lire[cle]=()=>e.value.trim()}
+for(const [cle,libelle,long] of C.champs){const e=champ(moi,libelle,D[cle],long);lire[cle]=()=>e.value.trim();
+  if(cle==='name')e.required=true;
+  if(cle==='email')e.type='email';
+  if(cle==='phone')Object.assign(e,{type:'tel',pattern:'[\\+0-9 \\(\\)\\.\\-]{6,20}',title:C.format_tel})}
+// Une période est saisie en deux mois ; un ancien texte libre reste tant qu'aucune date n'est choisie.
+function periode(p,valeur){
+  const m=/^(\d\d)\/(\d{4})(?: - (?:(\d\d)\/(\d{4})|(Présent|Present)))?$/.exec(valeur||'');
+  if(valeur&&!m)$(p,'p',{textContent:C.periode_actuelle+valeur});
+  const mois=(libelle,v)=>{const e=champ(p,libelle,'');Object.assign(e,{type:'month',pattern:'\\d{4}-(0[1-9]|1[0-2])',placeholder:'2024-09'});e.value=v;return e};
+  const debut=mois(C.debut,m?m[2]+'-'+m[1]:''),fin=mois(C.fin,m&&m[3]?m[4]+'-'+m[3]:'');
+  const l=$(p,'label',{textContent:C.en_cours}),cours=$(l,'input',{type:'checkbox',checked:!!(m&&m[5])});
+  const verifier=()=>{fin.disabled=cours.checked;debut.required=cours.checked||!!fin.value;
+    fin.setCustomValidity(!cours.checked&&fin.value&&fin.value<debut.value?C.ordre:'')};
+  p.addEventListener('input',verifier);verifier();
+  const ecrire=v=>v.slice(5)+'/'+v.slice(0,4);
+  return ()=>!debut.value?valeur||'':ecrire(debut.value)+(cours.checked?' - '+C.present:fin.value?' - '+ecrire(fin.value):'')}
 function groupe(titre,depart,creer){const s=bloc(titre),boite=$(s,'div'),liste=[];
   const ajouter=v=>{const d=$(boite,'div',{className:'bloc'}),item={lire:creer(d,v)};liste.push(item);
     $(d,'button',{type:'button',textContent:C.retirer,onclick:()=>{d.remove();liste.splice(liste.indexOf(item),1)}})};
@@ -12,7 +27,7 @@ function groupe(titre,depart,creer){const s=bloc(titre),boite=$(s,'div'),liste=[
   $(s,'button',{type:'button',textContent:C.ajouter,onclick:()=>ajouter(null)});
   return ()=>liste.map(i=>i.lire())}
 for(const [cle,titre,noms] of C.listes){const g=groupe(titre,D[cle].filter(r=>r.some(x=>x)),(d,v)=>{
-    const c=noms.map((n,i)=>champ(d,n,v&&v[i],i===3));return ()=>c.map(e=>e.value.trim())});
+    const c=noms.map((n,i)=>{if(i===2)return periode(d,v&&v[i]);const e=champ(d,n,v&&v[i],i===3);return ()=>e.value.trim()});return ()=>c.map(x=>x())});
   lire[cle]=()=>g().filter(r=>r.some(x=>x))}
 for(const [cle,titre] of C.zones){const g=groupe(titre,D[cle].split('\n').filter(x=>x),(d,v)=>{
     const e=champ(d,titre,v);return ()=>e.value.trim()});lire[cle]=()=>g().filter(x=>x).join('\n')}
@@ -90,6 +105,7 @@ function dessiner(){const r=reponses();toiles.forEach((c,i)=>apercu(c.getContext
 const SCRIPT='actions/0_creer_mon_cv.py',serena=m=>parent.postMessage(m,'*');
 function generer(){
   if(!lire.name()){etat.textContent=C.nom_requis;etat.scrollIntoView({block:'center'});return}
+  if(!f.reportValidity())return;
   liens.replaceChildren();journal.textContent='';etat.textContent=C.cours;bouton.disabled=true;
   serena({serena:'lancer',script:SCRIPT,donnees:{client:C.client,design:modele,...reponses()}})}
 onmessage=e=>{if(e.source!==parent)return;const m=e.data;

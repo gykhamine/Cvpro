@@ -55,6 +55,10 @@ def envoyer_formulaire():
         "retirer_photo": t("Retirer la photo actuelle", "Remove the current photo"),
         "choisir": t("Choisissez un modèle", "Choose a template"),
         "nom_requis": t("Le nom est obligatoire.", "The name is required."),
+        "debut": t("Début", "Start"), "fin": t("Fin", "End"), "en_cours": t("En cours", "Ongoing"),
+        "present": t("Présent", "Present"), "periode_actuelle": t("Période enregistrée : ", "Saved period: "),
+        "ordre": t("La fin précède le début.", "The end is before the start."),
+        "format_tel": t("6 à 20 caractères : chiffres, espaces, + ( ) . -", "6 to 20 characters: digits, spaces, + ( ) . -"),
         "cadrage": [("zoom", "Zoom", 1, 3), ("px", t("Cadrage horizontal", "Horizontal framing"), 0, 1),
                     ("py", t("Cadrage vertical", "Vertical framing"), 0, 1)],
         "cours": t("Création du PDF en cours.", "Creating the PDF."),
@@ -79,6 +83,10 @@ def appliquer(r):
     d = lire(r["client"]) if "client" in r else charger()
     for cle, *_ in FIELDS + AREAS:
         d[cle] = str(r[cle])
+    for cle, forme in (("email", r"[^@\s]+@[^@\s]+"), ("phone", r"[+0-9 ().-]{6,20}")):
+        d[cle] = d[cle].strip()
+        if d[cle] and not re.fullmatch(forme, d[cle]):
+            sys.exit(t("Format refusé : ", "Invalid format: ") + d[cle])
     for cle in LISTS:
         d[cle] = [[str(v) for v in x[:4]] for x in r[cle] if len(x) == 4] or [["", "", "", ""]]
     for cle in ("accent", "side"):
