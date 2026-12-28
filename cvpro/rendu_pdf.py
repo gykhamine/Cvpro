@@ -1,7 +1,6 @@
 """Rendus PDF (reportlab) puis images (PyMuPDF) à partir de ce même PDF."""
 import io
 
-import pymupdf
 from PIL import Image
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen.canvas import Canvas
@@ -33,6 +32,7 @@ def vers_pdf(d):
 
 def pages_png(d, echelle):
     """Une image PNG (octets) par page."""
+    import pymupdf  # requis seulement pour les images
     with pymupdf.open(stream=vers_pdf(d), filetype="pdf") as doc:
         matrice = pymupdf.Matrix(echelle, echelle)
         return [page.get_pixmap(matrix=matrice, alpha=False).tobytes("png") for page in doc]

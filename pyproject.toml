@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cvpro"
+version = "1.0.0"
+description = "Créateur de CV (PDF, Word, image) : page web et serveur Python"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["reportlab", "python-docx", "Pillow", "PyMuPDF"]
+
+[project.scripts]
+cvpro = "cvpro.serveur:main"
+
+[tool.setuptools]
+packages = ["cvpro"]
+
+[tool.setuptools.package-data]
+cvpro = ["web/*"]
