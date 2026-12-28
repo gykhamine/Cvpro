@@ -4,7 +4,7 @@ import re
 import sys
 from pathlib import Path
 
-from cvpro.donnees import charger, enregistrer
+from cvpro.donnees import DESIGNS, charger, enregistrer
 
 
 def envoyer_au_canal(source, nom=None):
@@ -144,21 +144,29 @@ def t(fr, en):
     return en if LANGUE.startswith("en") else fr
 
 
-def demander(libelle, actuel="", long=False):
-    """Vide : garde la valeur. '-' : efface. long : ' ; ' sépare les lignes."""
-    if long:
-        actuel = actuel.replace("\n", " ; ")
-        libelle += t(" (séparer les lignes par ;)", " (separate lines with ;)")
+def demander(libelle, actuel=""):
+    """Vide : garde la valeur. '-' : efface. La valeur actuelle va dans le Log :
+    dans la question, un mot comme « file » ouvrirait le sélecteur de fichiers."""
     if actuel:
-        libelle += t(f" [actuel : {actuel}]", f" [current: {actuel}]")
+        print(t(f"{libelle}, actuel : {actuel}", f"{libelle}, current: {actuel}"))
     s = input(libelle + " : ").strip()
-    if not s:
-        s = actuel
-    elif s == "-":
-        s = ""
-    if long:
-        s = "\n".join(x.strip() for x in s.split(";") if x.strip())
-    return s
+    return "" if s == "-" else s or actuel
+
+
+def saisir_lignes(libelle, actuel=""):
+    """Saisie de plusieurs lignes : une question par ligne, vide pour terminer."""
+    lignes = [x for x in actuel.split("\n") if x.strip()]
+    if lignes:
+        print(t(f"{libelle}, contenu actuel :", f"{libelle}, current content:"))
+        print("\n".join("- " + x for x in lignes))
+        if not oui(t(f"Modifier : {libelle} ?", f"Edit: {libelle}?")):
+            return actuel
+        if not oui(t("Garder ces lignes et en ajouter ?", "Keep these lines and add more?")):
+            lignes = []
+    while s := input(f"{libelle} {len(lignes) + 1} " + t("(vide : terminer) : ", "(empty: done): ")).strip():
+        lignes.append(s)
+        print("+ " + s)
+    return "\n".join(lignes)
 
 
 def oui(question):
@@ -177,29 +185,61 @@ def enregistrer_et_dire(d):
     print(t("Enregistré.", "Saved."))
 
 
-def modifier_liste(cle, noms):
-    d = charger()
-    liste = [r for r in d[cle] if any(r)]
-    for n, r in enumerate(liste, 1):
-        print(f"{n}. {r[0]} - {r[1]} ({r[2]})")
-    s = input(t("Numéro à modifier (vide : ajouter) : ", "Number to edit (empty: add): ")).strip()
-    if s.isdigit() and 0 < int(s) <= len(liste):
-        i = int(s) - 1
-        if oui(t("Supprimer cette entrée ?", "Delete this entry?")):
+def modifier_liste(cle, noms, titre):
+    while oui(t(f"Ajouter ou modifier : {titre} ?", f"Add or edit: {titre}?")):
+        d = charger()
+        liste = [r for r in d[cle] if any(r)]
+        for n, r in enumerate(liste, 1):
+            print(f"{n}. {r[0]} - {r[1]} ({r[2]})")
+        s = input(t("Numéro à modifier (vide : ajouter) : ", "Number to edit (empty: add): ")).strip() if liste else ""
+        i = int(s) - 1 if s.isdigit() and 0 < int(s) <= len(liste) else None
+        if i is not None and oui(t("Supprimer cette entrée ?", "Delete this entry?")):
             del liste[i]
         else:
-            liste[i] = [demander(nom, v, k == 3) for k, (nom, v) in enumerate(zip(noms, liste[i]))]
-    else:
-        liste.append([demander(nom, long=k == 3) for k, nom in enumerate(noms)])
-    d[cle] = liste or [["", "", "", ""]]
-    enregistrer_et_dire(d)
+            ancien = liste[i] if i is not None else [""] * 4
+            entree = [demander(nom, v) for nom, v in zip(noms[:3], ancien)]
+            entree.append(saisir_lignes(noms[3], ancien[3]))
+            if i is not None:
+                liste[i] = entree
+            elif any(entree):
+                liste.append(entree)
+        d[cle] = liste or [["", "", "", ""]]
+        enregistrer_et_dire(d)
 
 
 def exporter(produire, extension):
     d = charger()
+    if not d["name"].strip():
+        sys.exit(t("Nom manquant : remplissez d'abord les informations.", "Name missing: fill in your details first."))
     nom = re.sub(r"[^\w-]+", "_", d["name"]).strip("_") or "sans_nom"
     SORTIES.mkdir(exist_ok=True)
     chemin = SORTIES / f"CV_{nom}.{extension}"
     chemin.write_bytes(produire(d))
+    if not chemin.stat().st_size:
+        sys.exit(t("Fichier vide.", "Empty file."))
     cible = envoyer_au_canal(chemin)
-    print(t("Disponible dans l'onglet Canal : ", "Available in the Canal tab: ") + Path(cible).name)
+    print(f"{Path(cible).name} : {chemin.stat().st_size // 1024 + 1} Ko")
+    print(t("Disponible dans l'onglet Canal.", "Available in the Canal tab."))
+
+
+def montrer_modeles():
+    """Page avec la première page du CV dans chaque modèle, en image."""
+    import base64
+    from cvpro.rendu_pdf import pages_png
+    d = charger()
+    if not d["name"].strip():
+        d.update(name="Alex Martin", title=t("Exemple", "Sample"), email="alex@example.com",
+                 summary=t("Aperçu du modèle.", "Template preview."), skills="Python\nLinux",
+                 exp=[["Poste", "Entreprise", "2024", "Mission"]])
+    figures = []
+    for i, m in enumerate(DESIGNS):
+        image = base64.b64encode(pages_png(dict(d, design=i), 0.8)[0]).decode()
+        choisi = t(" (choisi)", " (selected)") if i == d["design"] else ""
+        figures.append(f'<figure><img src="data:image/png;base64,{image}" alt="{m["n"]}">'
+                       f'<figcaption>{i + 1}. {m["n"]}{choisi}</figcaption></figure>')
+        print(f"{i + 1}. {m['n']}{choisi}")
+    envoyer_page('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+                 '<style>body{font-family:sans-serif;margin:12px;display:grid;gap:16px;'
+                 'grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}figure{margin:0}'
+                 'img{width:100%;border:1px solid #888}</style>' + "".join(figures),
+                 t("Modèles", "Templates"))
