@@ -9,6 +9,7 @@ input[type=color]{height:46px;padding:4px}input[type=checkbox]{width:auto}
 :focus-visible{outline:3px solid var(--bleu);outline-offset:1px}
 .bloc{border-left:3px solid var(--bleu);padding-left:10px;margin:14px 0}
 button{font:600 15px system-ui,sans-serif;padding:11px 14px;border:1px solid var(--bleu);border-radius:4px;background:transparent;color:var(--bleu)}
-#generer{display:block;width:100%;background:var(--bleu);color:var(--fond);border:0}
+#generer,.telecharger{box-sizing:border-box;display:block;width:100%;padding:11px;margin-top:8px;text-align:center;border-radius:4px;background:var(--bleu);color:var(--fond);border:0}
+.telecharger[hidden]{display:none}.telecharger{border:1px solid var(--bleu);color:var(--bleu)}
 .grille{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grille button{padding:6px;color:var(--encre);border-color:var(--trait)}
 canvas{display:block;width:100%;background:#fff;margin-bottom:6px}.grille .choisi{outline:4px solid var(--bleu)}

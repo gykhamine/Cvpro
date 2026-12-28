@@ -22,4 +22,4 @@ Les données sont enregistrées dans `~/.local/share/cvpro/donnees.json`.
 
 ## Application mobile
 
-Les boutons sont dans `actions/`. Les exports arrivent dans l'onglet Canal.
+Les boutons sont dans `actions/`. Les exports se téléchargent depuis la page affichée.
