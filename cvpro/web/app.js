@@ -20,6 +20,16 @@ function field(label, obj, key, area) {
   i.oninput = () => { obj[key] = i.value; refresh(); };
   return el('label', {}, label, i);
 }
+/* une case par élément ; enregistré comme avant, une ligne chacun */
+function liste(titre, key) {
+  const items = (D[key] || '').split('\n');
+  const garder = () => { D[key] = items.join('\n'); };
+  return el('div', {}, el('h2', {textContent:titre, style:'margin-top:18px'}),
+    ...items.map((v, n) => el('div', {className:'ligne'},
+      el('input', {value:v, ariaLabel:titre, oninput:e => { items[n] = e.target.value; garder(); refresh(); }}),
+      el('button', {className:'sec', textContent:'✕', ariaLabel:'Supprimer', onclick:() => { items.splice(n, 1); garder(); buildForm(); refresh(); }}))),
+    el('button', {className:'sec', textContent:'+ Ajouter', onclick:() => { items.push(''); garder(); buildForm(); }}));
+}
 function buildForm() {
   const f = $('#form'); f.textContent = '';
   f.append(el('h2', {textContent:'Informations'}), ...CONFIG.fields.map(([k, l, a]) => field(l, D, k, a)));
@@ -28,12 +38,12 @@ function buildForm() {
     D[k].forEach((r, n) => f.append(el('div', {className:'item'},
       ...noms.map((l, i) => field(l, r, i, i === 3)),
       el('button', {className:'sec', textContent:'Supprimer', onclick:() => { D[k].splice(n, 1); buildForm(); refresh(); }}))));
-    f.append(el('button', {className:'sec', textContent:'Ajouter', onclick:() => { D[k].push(['','','','']); buildForm(); }}));
+    f.append(el('button', {className:'sec', textContent:'+ Ajouter', onclick:() => { D[k].push(['','','','']); buildForm(); }}));
   }
-  f.append(...CONFIG.areas.map(([k, l]) => field(l, D, k, true)));
+  f.append(...CONFIG.areas.map(([k, l]) => liste(l, k)));
   document.querySelectorAll('[data-k]').forEach(i => {
-    i.value = D[i.dataset.k];
-    i.oninput = () => { D[i.dataset.k] = i.type === 'range' ? +i.value : i.value; refresh(); };
+    i.value = i.dataset.k === 'taille' ? (+D.taille).toFixed(1) : D[i.dataset.k];
+    i.oninput = () => { D[i.dataset.k] = i.type === 'range' || i.dataset.k === 'taille' ? +i.value : i.value; refresh(); };
   });
   $('#designs').replaceChildren(...CONFIG.designs.map((d, n) => el('button', {
     textContent:d.n, className:n === D.design ? 'on' : '',
