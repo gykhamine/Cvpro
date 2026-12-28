@@ -90,5 +90,5 @@ async function generer(){
   dessiner();
   sortie.value=JSON.stringify({design:modele,...reponses()});sortie.hidden=false;sortie.select();
   let ok=false;try{await navigator.clipboard.writeText(sortie.value);ok=true}catch(e){try{ok=document.execCommand('copy')}catch(x){}}
-  etat.textContent=ok?C.copie:C.copier;etat.scrollIntoView({block:'center'})}
+  sortie.hidden=ok;etat.textContent=ok?C.copie:C.copier;etat.scrollIntoView({block:'center'})}
 toiles&&(D.photo_actuelle?voir(D.photo_actuelle):dessiner());

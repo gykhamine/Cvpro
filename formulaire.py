@@ -39,8 +39,8 @@ def envoyer_formulaire():
         "retirer_photo": t("Retirer la photo actuelle", "Remove the current photo"),
         "choisir": t("Choisissez un modèle", "Choose a template"),
         "nom_requis": t("Le nom est obligatoire.", "The name is required."),
-        "copie": t("Réponses copiées. Revenez au Log et validez : le CV y sera créé.",
-                   "Answers copied. Go back to the Log and confirm: the CV is created there."),
+        "copie": t("Réponses copiées. Touchez « Retour à Serena », puis collez dans le Log : le PDF arrivera dans l'onglet Canal.",
+                   "Answers copied. Tap “Back to Serena”, then paste in the Log: the PDF will appear in the Canal tab."),
         "copier": t("Copiez tout le texte ci-dessous, revenez au Log et validez.",
                     "Copy all the text below, go back to the Log and confirm."),
     }
@@ -99,6 +99,8 @@ def recevoir():
         etape(lecture, "echec")
         sys.exit(t("Réponses illisibles : ", "Unreadable answers: ") + str(erreur))
     enregistrer(d)
+    from clients import garder
+    garder(d)
     etape(lecture, "fait")
     etape("PDF")
     exporter(vers_pdf, "pdf")
