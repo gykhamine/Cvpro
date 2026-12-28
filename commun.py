@@ -1,5 +1,4 @@
 """Fonctions de base Serena (section 2) et fonctions partagées par les boutons."""
-import base64
 import os
 import re
 import sys
@@ -218,18 +217,14 @@ def exporter(produire, extension):
     chemin.write_bytes(produire(d))
     if not chemin.stat().st_size:
         sys.exit(t("Fichier vide.", "Empty file."))
-    lien = base64.b64encode(chemin.read_bytes()).decode()
-    page = ('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
-            '<style>body{font-family:sans-serif;margin:16px}a{display:block;padding:14px;border:1px solid;text-align:center}</style>'
-            f'<a download="{chemin.name}" href="data:application/octet-stream;base64,{lien}">'
-            f'{t("Télécharger", "Download")} {chemin.name}</a>')
-    if len(page.encode()) > 5_000_000:
-        sys.exit(t("Fichier trop lourd pour une page (5 Mo).", "File too large for a page (5 MB)."))
-    envoyer_page(page, "CV")
+    cible = envoyer_au_canal(chemin)
+    print(f"{Path(cible).name} : {chemin.stat().st_size // 1024 + 1} Ko")
+    print(t("Disponible dans l'onglet Canal.", "Available in the Canal tab."))
 
 
 def montrer_modeles():
     """Page avec la première page du CV dans chaque modèle, en image."""
+    import base64
     from cvpro.rendu_pdf import pages_png
     d = charger()
     if not d["name"].strip():
