@@ -1,13 +1,22 @@
 # 0_creer_mon_cv.py — COMPÉTENCE
-"""Ouvre le formulaire : toute la saisie se fait sur la page."""
+import runpy
 import sys
 sys.path.insert(0, ".")
 
-from commun import etape, t
-from cvpro import serveur
+from clients import garder, tous
+from commun import charger, choisir, enregistrer, etape, t
+from cvpro.donnees import vide
 
-etape("CV Pro", port=serveur.PORT)
-try:
-    serveur.main()
-except OSError:
-    print(t("Formulaire déjà ouvert : ", "Form already open: ") + f"http://{serveur.HOTE}:{serveur.PORT}/")
+fiches = tous()
+if fiches:
+    garder(charger())
+    noms = list(fiches)
+    n = choisir("Client", [t("Garder le CV actuel", "Keep the current CV"), t("Nouveau client", "New client")] + noms, 0)
+    if n:
+        enregistrer(vide() if n == 1 else fiches[noms[n - 2]])
+for script in ("1_informations", "2_experiences", "3_formation", "4_competences", "5_design", "6_photo"):
+    etape(script[2:].capitalize())
+    runpy.run_path(f"actions/{script}.py")
+    etape(script[2:].capitalize(), "fait")
+garder(charger())
+runpy.run_path("actions/7_exporter_pdf.py")

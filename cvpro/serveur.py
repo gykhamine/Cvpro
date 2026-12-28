@@ -2,7 +2,6 @@
 import base64
 import io
 import json
-import os
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,20 +28,6 @@ VERROU = threading.Lock()
 
 def _base64(octets):
     return base64.b64encode(octets).decode("ascii")
-
-
-def _conserver(d, contenu, extension):
-    """Sous Serena : garde la fiche client et copie l'export dans l'onglet Canal."""
-    if not os.environ.get("SERENA_CANAL"):
-        return
-    from clients import dossier, garder
-    from commun import SORTIES, envoyer_au_canal
-    if d["name"].strip():
-        garder(d)
-    SORTIES.mkdir(exist_ok=True)
-    chemin = SORTIES / f"CV_{dossier(d['name'])}.{extension}"
-    chemin.write_bytes(contenu)
-    envoyer_au_canal(chemin)
 
 
 class Requetes(BaseHTTPRequestHandler):
@@ -100,9 +85,7 @@ class Requetes(BaseHTTPRequestHandler):
                     return self._repondre({"pages": [_base64(p) for p in pages_png(d, 2)]})
                 if self.path in EXPORTS:
                     produire, type_mime = EXPORTS[self.path]
-                    contenu = produire(d)
-                    _conserver(d, contenu, self.path.rsplit("/", 1)[1])
-                    return self._repondre(contenu, type_mime)
+                    return self._repondre(produire(d), type_mime)
             self._repondre({"erreur": "introuvable"}, code=404)
         except Exception as erreur:
             self._repondre({"erreur": str(erreur)}, code=400)

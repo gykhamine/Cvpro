@@ -20,8 +20,8 @@ LISTS = {
     "exp": ("Expériences", ["Poste", "Entreprise", "Période", "Description"]),
     "edu": ("Formation", ["Diplôme", "Établissement", "Période", "Description"]),
 }
-AREAS = [("skills", "Compétences"), ("langs", "Langues"),
-         ("hobbies", "Centres d'intérêt")]
+AREAS = [("skills", "Compétences (une par ligne)"), ("langs", "Langues (une par ligne)"),
+         ("hobbies", "Centres d'intérêt (une par ligne)")]
 
 
 def vide():
