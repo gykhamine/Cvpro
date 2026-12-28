@@ -2,12 +2,16 @@ const $=(p,n,a={})=>{const e=Object.assign(document.createElement(n),a);p.append
 const f=document.getElementById('f'),D=C.donnees,lire={};
 function champ(p,libelle,valeur,long){const l=$(p,'label',{textContent:libelle});
   const e=$(l,long?'textarea':'input',{value:valeur??''});if(long)e.rows=4;return e}
+// Le refus s'affiche sous le champ quand on le quitte, puis disparaît dès que la valeur convient.
+function signaler(e,message){const s=$(e.parentNode,'small',{textContent:message,hidden:true});
+  const voirErreur=()=>{s.hidden=e.validity.valid;e.setAttribute('aria-invalid',!e.validity.valid)};
+  e.addEventListener('blur',voirErreur);e.addEventListener('input',()=>{if(!s.hidden)voirErreur()})}
 const bloc=titre=>{const s=$(f,'fieldset');$(s,'legend',{textContent:titre});return s};
 const moi=bloc(C.vous);
 for(const [cle,libelle,long] of C.champs){const e=champ(moi,libelle,D[cle],long);lire[cle]=()=>e.value.trim();
   if(cle==='name')e.required=true;
-  if(cle==='email')e.type='email';
-  if(cle==='phone')Object.assign(e,{type:'tel',pattern:'[\\+0-9 \\(\\)\\.\\-]{6,20}',title:C.format_tel})}
+  if(cle==='email'){e.type='email';e.pattern='[^@\\s]+@[^@\\s]+';signaler(e,C.format_email)}
+  if(cle==='phone'){Object.assign(e,{type:'tel',pattern:'[\\+0-9 \\(\\)\\.\\-]{6,20}',title:C.format_tel,oninput:()=>{const v=e.value.replace(/[^+0-9 ().\-]/g,'');if(v!==e.value)e.value=v}});signaler(e,C.format_tel)}}
 // Une période est saisie en deux mois ; un ancien texte libre reste tant qu'aucune date n'est choisie.
 function periode(p,valeur){
   const m=/^(\d\d)\/(\d{4})(?: - (?:(\d\d)\/(\d{4})|(Présent|Present)))?$/.exec(valeur||'');
@@ -53,6 +57,8 @@ const toiles=C.modeles.map((m,n)=>{const b=$(g,'button',{type:'button',className
 let modele=D.design;
 function selectionner(n){modele=n;g.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('choisi',i===n));
   etat.textContent=''}
+const sortieLabel=$(f,'label',{textContent:C.sortie}),format=$(sortieLabel,'select');
+C.formats.forEach(([v,n])=>$(format,'option',{value:v,textContent:n}));
 const bouton=$(f,'button',{id:'generer',type:'button',textContent:C.generer,onclick:generer});
 const etat=$(f,'p',{role:'status'}),liens=$(f,'div'),journal=$(f,'pre');
 f.addEventListener('input',e=>{if(e.target!==p){etat.textContent='';dessiner()}});
@@ -107,10 +113,10 @@ function generer(){
   if(!lire.name()){etat.textContent=C.nom_requis;etat.scrollIntoView({block:'center'});return}
   if(!f.reportValidity())return;
   liens.replaceChildren();journal.textContent='';etat.textContent=C.cours;bouton.disabled=true;
-  serena({serena:'lancer',script:SCRIPT,donnees:{client:C.client,design:modele,...reponses()}})}
+  serena({serena:'lancer',script:SCRIPT,donnees:{format:format.value,client:C.client,design:modele,...reponses()}})}
 onmessage=e=>{if(e.source!==parent)return;const m=e.data;
   if(m.serena==='etat'&&m.script===SCRIPT&&m.etat!=='cours'){bouton.disabled=false;
-    if(m.etat==='reussi')m.fichiers.filter(n=>n.endsWith('.pdf')).forEach(nom=>serena({serena:'fichier',nom}));
+    if(m.etat==='reussi')m.fichiers.filter(n=>n.endsWith('.'+format.value)).forEach(nom=>serena({serena:'fichier',nom}));
     else{etat.textContent=C.echec;journal.textContent=[].concat(m.journal||[]).join('\n')}}
   if(m.serena==='fichier'){
     if(!m.blob){etat.textContent=C.absent;return}

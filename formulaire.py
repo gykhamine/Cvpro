@@ -59,11 +59,14 @@ def envoyer_formulaire():
         "present": t("Présent", "Present"), "periode_actuelle": t("Période enregistrée : ", "Saved period: "),
         "ordre": t("La fin précède le début.", "The end is before the start."),
         "format_tel": t("6 à 20 caractères : chiffres, espaces, + ( ) . -", "6 to 20 characters: digits, spaces, + ( ) . -"),
+        "format_email": t("Adresse incomplète, exemple : nom@domaine.fr", "Incomplete address, example: name@domain.com"),
+        "sortie": t("Type de sortie", "Output type"),
+        "formats": [("pdf", "PDF"), ("docx", "Word (.docx)"), ("png", t("Image (.png)", "Image (.png)"))],
         "cadrage": [("zoom", "Zoom", 1, 3), ("px", t("Cadrage horizontal", "Horizontal framing"), 0, 1),
                     ("py", t("Cadrage vertical", "Vertical framing"), 0, 1)],
-        "cours": t("Création du PDF en cours.", "Creating the PDF."),
+        "cours": t("Création du fichier en cours.", "Creating the file."),
         "pret": t("Touchez le lien pour télécharger.", "Tap the link to download."),
-        "echec": t("Le PDF n'a pas été créé.", "The PDF was not created."),
+        "echec": t("Le fichier n'a pas été créé.", "The file was not created."),
         "absent": t("Le fichier n'est pas disponible. Recommencez.", "The file is not available. Try again."),
     }
     brut = json.dumps(config, ensure_ascii=False).replace("<", "\\u003c")
@@ -110,9 +113,14 @@ def recevoir(reponses):
     """Enregistre les réponses de la page et crée le PDF."""
     from commun import enregistrer, exporter
     from clients import garder
-    from cvpro.rendu_pdf import vers_pdf
+    from cvpro.rendu_pdf import vers_pdf, vers_png
+    from cvpro.rendu_word import vers_docx
 
     d = appliquer(reponses)
     enregistrer(d)
     garder(d)
-    exporter(vers_pdf, "pdf")
+    sorties = {"pdf": vers_pdf, "docx": vers_docx, "png": vers_png}
+    extension = reponses.get("format", "pdf")
+    if extension not in sorties:
+        sys.exit(t("Type de sortie inconnu : ", "Unknown output type: ") + str(extension))
+    exporter(sorties[extension], extension)

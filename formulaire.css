@@ -14,3 +14,4 @@ button{font:600 15px system-ui,sans-serif;padding:11px 14px;border:1px solid var
 canvas{display:block;width:100%;background:#fff;margin-bottom:6px}.grille .choisi{outline:4px solid var(--bleu)}
 
 input[type=range]{padding:0}a{display:block;padding:11px;border:1px solid var(--bleu);border-radius:4px;color:var(--bleu);text-align:center;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+[aria-invalid=true]{border:2px solid #d9534f}small:not([hidden]){display:block;margin-top:4px;color:#d9534f;font-size:14px}
