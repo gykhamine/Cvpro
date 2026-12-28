@@ -1,6 +1,7 @@
-"""Page formulaire : toucher un modèle valide et copie les réponses."""
+"""Page formulaire : « Générer » copie les réponses, le Log crée le CV."""
 import base64
 import json
+import sys
 from pathlib import Path
 
 from commun import envoyer_page, t
@@ -20,7 +21,7 @@ def envoyer_formulaire():
     config = {
         "donnees": donnees, "modeles": DESIGNS,
         "vous": t("Vos informations", "Your details"), "apparence": t("Apparence", "Appearance"),
-        "profil": t("Profil", "Profile"), "recalculer": t("Recalculer l'aperçu", "Refresh preview"),
+        "profil": t("Profil", "Profile"), "generer": t("Générer mon CV", "Generate my CV"),
         "options": [
             ("police", t("Police", "Font"), [("auto", t("Celle du modèle", "Template default")), ("sans", "Helvetica"),
                                              ("serif", "Times"), ("mono", "Courier")]),
@@ -36,12 +37,12 @@ def envoyer_formulaire():
                      ("side", t("Couleur du fond", "Background colour"))],
         "ajouter": t("Ajouter", "Add"), "retirer": t("Retirer", "Remove"), "photo": "Photo",
         "retirer_photo": t("Retirer la photo actuelle", "Remove the current photo"),
-        "choisir": t("Touchez un modèle pour valider", "Tap a template to confirm"),
+        "choisir": t("Choisissez un modèle", "Choose a template"),
         "nom_requis": t("Le nom est obligatoire.", "The name is required."),
-        "copie": t("Réponses copiées. Touchez « Retour à Serena », puis lancez « Valider le formulaire ».",
-                   "Answers copied. Tap “Back to Serena”, then run “Submit the form”."),
-        "copier": t("Copiez tout le texte ci-dessous, puis lancez « Valider le formulaire ».",
-                    "Copy all the text below, then run “Submit the form”."),
+        "copie": t("Réponses copiées. Revenez au Log et validez : le CV y sera créé.",
+                   "Answers copied. Go back to the Log and confirm: the CV is created there."),
+        "copier": t("Copiez tout le texte ci-dessous, revenez au Log et validez.",
+                    "Copy all the text below, go back to the Log and confirm."),
     }
     brut = json.dumps(config, ensure_ascii=False).replace("<", "\\u003c")
     css = (ICI / "formulaire.css").read_text(encoding="utf-8")
@@ -75,3 +76,30 @@ def appliquer(texte):
     elif r["photo"]:
         d["photo"] = photo.importer(io.BytesIO(base64.b64decode(r["photo"])))
     return d
+
+
+def recevoir():
+    """Lit les réponses copiées, puis crée le PDF depuis le Log."""
+    from commun import demander_appareil, enregistrer, etape, exporter
+    from cvpro.rendu_pdf import vers_pdf
+
+    lecture = t("Lecture des réponses", "Reading the answers")
+    etape(lecture)
+    texte = ""
+    try:
+        r = demander_appareil("presse_papiers", t("Réponses du formulaire", "Form answers"))
+        texte = (r or {}).get("texte", "")
+    except RuntimeError as erreur:
+        print(erreur)
+    if not texte.lstrip().startswith("{"):
+        texte = input(t("Collez les réponses : ", "Paste the answers: "))
+    try:
+        d = appliquer(texte)
+    except Exception as erreur:
+        etape(lecture, "echec")
+        sys.exit(t("Réponses illisibles : ", "Unreadable answers: ") + str(erreur))
+    enregistrer(d)
+    etape(lecture, "fait")
+    etape("PDF")
+    exporter(vers_pdf, "pdf")
+    etape("PDF", "fait")

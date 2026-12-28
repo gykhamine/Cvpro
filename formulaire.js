@@ -31,48 +31,64 @@ let retirer;if(D.photo_actuelle){const l=$(style,'label',{textContent:C.retirer_
   retirer.onchange=()=>voir(retirer.checked?'':photo||D.photo_actuelle)}
 const reponses=()=>{const r={photo:retirer&&retirer.checked?'-':photo};for(const k in lire)r[k]=lire[k]();return r};
 const choix=bloc(C.choisir),g=$(choix,'div',{className:'grille'});
-const toiles=C.modeles.map((m,n)=>{const b=$(g,'button',{type:'button',onclick:()=>valider(n,b)});
+const toiles=C.modeles.map((m,n)=>{const b=$(g,'button',{type:'button',className:n===D.design?'choisi':'',onclick:()=>selectionner(n)});
   const c=$(b,'canvas',{width:595,height:842});$(b,'span',{textContent:m.n});return c});
 const etat=$(f,'p',{role:'status'}),sortie=$(f,'textarea',{readOnly:true,hidden:true,rows:4});
-$(f,'button',{id:'calcul',type:'button',textContent:C.recalculer,onclick:()=>{dessiner();g.scrollIntoView()}});
+let modele=D.design;
+function selectionner(n){modele=n;g.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('choisi',i===n));
+  sortie.hidden=true;etat.textContent=''}
+$(f,'button',{id:'generer',type:'button',textContent:C.generer,onclick:generer});
+f.addEventListener('input',e=>{if(e.target!==p){sortie.hidden=true;etat.textContent='';dessiner()}});
+f.addEventListener('click',e=>{if(e.target.matches('fieldset button:not(.grille button)'))dessiner()});
 
 function apercu(x,m,r){
   const fam={sans:'Helvetica,Arial,sans-serif',serif:'Times New Roman,serif',mono:'Courier New,monospace'}[r.police]||(m.serif?'Times New Roman,serif':'Helvetica,Arial,sans-serif');
   const k=+r.taille,A=r.accent,S=r.side,noir='#1c232b';
   const clair=h=>[1,3,5].reduce((t,i,j)=>t+parseInt(h.slice(i,i+2),16)*[.299,.587,.114][j],0)<140?'#fff':noir;
   const rect=(a,b,w,h,c)=>{x.fillStyle=c;x.fillRect(a,b,w,h)};
-  function txt(col,s,t,gras,c,centre){t*=k;x.font=(gras?'bold ':'')+t+'px '+fam;x.fillStyle=c||col.c;x.textAlign=centre?'center':'left';
+  function txt(col,s,t,gras,c){t*=k;x.font=(gras?'bold ':'')+t+'px '+fam;x.fillStyle=c||col.c;x.textAlign='left';
     for(const para of String(s||'').split('\n')){let ligne='';
       for(const mot of para.split(' ').concat(null)){const essai=ligne?ligne+' '+mot:mot;
         if(mot!==null&&(!ligne||x.measureText(essai).width<=col.w)){ligne=essai;continue}
-        if(ligne){x.fillText(ligne,centre?col.x+col.w/2:col.x,col.y+t,col.w);col.y+=t*1.35}ligne=mot}}}
+        if(ligne){x.fillText(ligne,col.x,col.y+t,col.w);col.y+=t*1.35}ligne=mot}}}
   const col=(a,w,y,c)=>({x:a,w,y,c});
-  const titre=(o,s,c)=>{o.y+=10;txt(o,s.toUpperCase(),11.5,true,c,m.center);rect(o.x,o.y+1,o.w,1,c);o.y+=9};
+  const net=s=>s.trim().replace(/^[-–•* ]+/,'');
+  const puce=(o,s,signe,t,gras)=>{if(!s.trim())return;const y=o.y,x0=o.x,w=o.w;o.x+=11;o.w-=11;txt(o,s,t,gras);
+    x.fillStyle=o.c;x.fillText(signe,x0+1,y+t*r.taille);o.x=x0;o.w=w};
+  const teinte=(h,q)=>'#'+[1,3,5].map(i=>{const v=parseInt(h.slice(i,i+2),16);return Math.round(v+(255-v)*q).toString(16).padStart(2,'0')}).join('');
+  const titre=(o,s,c)=>{o.y+=8;
+    if(m.bar){rect(o.x,o.y,o.w,20,teinte(A,.85));txt(col(o.x+8,o.w-16,o.y+2,noir),s.toUpperCase(),11.5,true);o.y+=28}
+    else if(m.head){rect(o.x,o.y+1,4,14,A);const t=col(o.x+11,o.w-11,o.y,noir);txt(t,s,13,true);o.y=t.y+7}
+    else{txt(o,s.toUpperCase(),11.5,true,c);rect(o.x,o.y+1,o.w,1,c);o.y+=9}};
   const portrait=(a,y,t)=>{if(!image)return 0;const rond=r.forme==='auto'?m.round:r.forme==='rond',c=Math.min(image.width,image.height)/D.zoom;
     x.save();if(rond){x.beginPath();x.arc(a+t/2,y+t/2,t/2,0,7);x.clip()}
     x.drawImage(image,(image.width-c)*D.px,(image.height-c)*D.py,c,c,a,y,t,t);x.restore();return t+14};
   const contacts=[r.phone,r.email,r.address].filter(v=>v);
-  const identite=(o,c,centre)=>{txt(o,r.name||'Alex Martin',24,true,c,centre);txt(o,r.title,13,false,c,centre);o.y+=6};
-  const corps=o=>{if(r.summary){titre(o,C.profil,A);txt(o,r.summary,10,false,null,m.center)}
+  const identite=(o,c)=>{txt(o,r.name||'Alex Martin',24,true,c);txt(o,r.title,13,false,c);o.y+=6};
+  const corps=o=>{if(r.summary){titre(o,C.profil,A);txt(o,r.summary,10)}
     for(const [cle,nom] of C.listes){if(!r[cle].length)continue;titre(o,nom,A);
-      for(const [a,b,c,d] of r[cle]){if(m.timeline)rect(o.x-12,o.y+3,6,6,A);txt(o,a,11,true,null,m.center);
-        txt(o,[b,c].filter(v=>v).join('  |  '),9.5,false,A,m.center);txt(o,d,10,false,null,m.center);o.y+=8}}};
-  const extras=(o,c)=>{for(const [cle,nom] of C.zones)if(r[cle]){titre(o,nom,c);txt(o,r[cle],10,false,null,m.center)}};
+      for(const [a,b,c,d] of r[cle]){const x0=o.x,w=o.w,q=m.timeline?14:11;
+        if(m.timeline){rect(x0,o.y+3,6,6,A);o.x=x0+q;o.w=w-q;txt(o,a,11,true)}else{puce(o,a,'•',11,true);o.x=x0+q;o.w=w-q}
+        txt(o,[b,c].filter(v=>v).join('  |  '),9.5,false,A);for(const l of d.split('\n'))puce(o,net(l),'–',10);
+        o.x=x0;o.w=w;o.y+=8}}};
+  const extras=(o,c)=>{for(const [cle,nom] of C.zones)if(r[cle]){titre(o,nom,c);for(const l of r[cle].split('\n'))puce(o,net(l),'•',10)}};
   rect(0,0,595,842,'#fff');
   if(m.side){const g0=m.side==='left',e=m.fill?clair(S):noir,t=m.fill?e:A;
     if(m.fill)rect(g0?0:405,0,190,842,S);if(m.timeline)rect(0,0,10,842,A);
     const s=col(g0?24:427,144,36,e),p=col(g0?214:32,349,40,noir);s.y+=portrait(s.x+12,s.y,120);
     if(contacts.length){titre(s,'Contact',t);contacts.forEach(v=>txt(s,v,9.5))}extras(s,t);identite(p,A);corps(p)}
-  else if(m.band){const e=clair(S),h=col(40,image?370:515,34,e);rect(0,0,595,180,S);identite(h,e);txt(h,contacts.join('  |  '),9.5);
-    portrait(450,28,105);const o=col(40,515,190,noir);corps(o);extras(o,A)}
-  else if(m.margin){const h=col(170,image?290:385,44,noir);identite(h,A);txt(h,contacts.join('  |  '),9.5);portrait(470,40,85);
-    const o=col(170,385,Math.max(h.y,image?135:0)+14,noir);corps(o);extras(o,A)}
-  else{const o=col(40,515,36,noir);o.y+=portrait(247,o.y,100);identite(o,A,true);txt(o,contacts.join('  |  '),9.5,false,null,true);corps(o);extras(o,A)}}
+  else{const L=image?415:515;
+    if(m.band||m.head){const F=m.band?S:teinte(A,.9),e=clair(F),h=col(m.head&&image?150:40,L,34,e);
+      const mesure=()=>{identite(h,e);txt(h,contacts.join('  |  '),9.5)};mesure();
+      const bas=Math.max(h.y+18,image?(m.band?160:146):0);rect(0,0,595,bas,F);h.y=34;mesure();
+      portrait(m.band?450:40,28,m.band?105:92);const o=col(40,515,bas+10,noir);corps(o);extras(o,A)}
+    else{rect(0,0,595,12,A);const h=col(40,L,40,noir);identite(h,noir);txt(h,contacts.join('  |  '),9.5);
+      portrait(465,34,90);const y=Math.max(h.y,image?128:0)+8;rect(40,y,515,2,A);const o=col(40,515,y+8,noir);corps(o);extras(o,A)}}}
 function dessiner(){const r=reponses();toiles.forEach((c,i)=>apercu(c.getContext('2d'),C.modeles[i],r))}
-async function valider(n,b){
+async function generer(){
   if(!lire.name()){etat.textContent=C.nom_requis;etat.scrollIntoView({block:'center'});return}
-  dessiner();g.querySelectorAll('button').forEach(e=>e.classList.toggle('choisi',e===b));
-  sortie.value=JSON.stringify({design:n,...reponses()});sortie.hidden=false;sortie.select();
+  dessiner();
+  sortie.value=JSON.stringify({design:modele,...reponses()});sortie.hidden=false;sortie.select();
   let ok=false;try{await navigator.clipboard.writeText(sortie.value);ok=true}catch(e){try{ok=document.execCommand('copy')}catch(x){}}
   etat.textContent=ok?C.copie:C.copier;etat.scrollIntoView({block:'center'})}
 toiles&&(D.photo_actuelle?voir(D.photo_actuelle):dessiner());

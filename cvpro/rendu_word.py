@@ -7,8 +7,8 @@ from docx.oxml.ns import qn
 from docx.oxml.parser import OxmlElement
 from docx.shared import Emu, Pt, RGBColor, Twips
 
-from cvpro.donnees import AREAS, DESIGNS, LISTS, apparence, contacts, lignes, rangees
-from cvpro.mise_en_page import sombre
+from cvpro.donnees import AREAS, DESIGNS, LISTS, apparence, contacts, lignes, rangees, sans_marque
+from cvpro.mise_en_page import melange, sombre
 from cvpro.photo import cadrer
 
 # Éléments de w:pPr qui doivent suivre w:shd (ordre imposé par le schéma OOXML).
@@ -37,14 +37,12 @@ class RenduWord:
         self.design = DESIGNS[d["design"]]
         famille, rond = apparence(d, self.design)
         self.police = {"sans": "Arial", "serif": "Times New Roman", "mono": "Courier New"}[famille]
-        self.centre = bool(self.design.get("center"))
         self.photo = cadrer(d, rond)
 
-    def para(self, cible, s, taille=10, gras=False, couleur="#1c232b", centre=None,
+    def para(self, cible, s, taille=10, gras=False, couleur="#1c232b", centre=False,
              apres=60, trame=None, filet=None):
         p = cible.add_paragraph()
         p.paragraph_format.space_after = Twips(apres)
-        centre = self.centre if centre is None else centre
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER if centre else WD_ALIGN_PARAGRAPH.LEFT
         pPr = p._p.get_or_add_pPr()
         if filet:
@@ -64,15 +62,35 @@ class RenduWord:
             run.font.color.rgb = RGBColor.from_string(couleur[1:].upper())
         return p
 
+    def puce(self, cible, s, signe="•", **options):
+        if not s.strip():
+            return
+        p = self.para(cible, signe + "\t" + s.strip(), **options)
+        p.paragraph_format.left_indent = Twips(240)
+        p.paragraph_format.first_line_indent = Twips(-240)
+        p.paragraph_format.tab_stops.add_tab_stop(Twips(240))
+
     def titre(self, cible, s, couleur):
-        self.para(cible, s.upper(), taille=11.5, gras=True, couleur=couleur,
-                  filet=couleur, apres=100)
+        if self.design.get("bar"):
+            self.para(cible, s.upper(), taille=11.5, gras=True,
+                      trame=melange(self.d["accent"], 0.85), apres=100)
+        elif self.design.get("head"):
+            p = self.para(cible, s, taille=13, gras=True, apres=100)
+            bordure = _element("w:pBdr")
+            bordure.append(_element("w:left", val="single", sz=36, space=6,
+                                    color=self.d["accent"][1:]))
+            p._p.get_or_add_pPr().insert_element_before(bordure, "w:shd", *APRES_SHD)
+        else:
+            self.para(cible, s.upper(), taille=11.5, gras=True, couleur=couleur,
+                      filet=couleur, apres=100)
 
     def portrait(self, cible):
         if not self.photo:
             return
         p = cible.add_paragraph()
-        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.alignment = (WD_ALIGN_PARAGRAPH.RIGHT if self.design.get("bar")
+                       else WD_ALIGN_PARAGRAPH.LEFT if self.design.get("head")
+                       else WD_ALIGN_PARAGRAPH.CENTER)
         cote = Emu(130 * 9525)
         p.add_run().add_picture(io.BytesIO(self.photo), width=cote, height=cote)
 
@@ -86,7 +104,7 @@ class RenduWord:
             if valeurs:
                 self.titre(cible, libelle.split(" (")[0], couleur_titre)
                 for v in valeurs:
-                    self.para(cible, v, couleur=encre)
+                    self.puce(cible, sans_marque(v), couleur=encre)
 
     def corps(self, cible):
         accent = self.d["accent"]
@@ -99,10 +117,13 @@ class RenduWord:
                 continue
             self.titre(cible, LISTS[cle][0], accent)
             for poste, lieu, periode, description in liste:
-                self.para(cible, poste, taille=11, gras=True, apres=0)
-                self.para(cible, "  |  ".join(v for v in (lieu, periode) if v.strip()),
-                          couleur=accent, apres=20)
-                self.para(cible, description, apres=140)
+                self.puce(cible, poste, taille=11, gras=True, apres=0)
+                p = self.para(cible, "  |  ".join(v for v in (lieu, periode) if v.strip()),
+                              couleur=accent, apres=20)
+                p.paragraph_format.left_indent = Twips(240)
+                for ligne in description.split("\n"):
+                    self.puce(cible, sans_marque(ligne), "–", apres=20)
+                p.paragraph_format.space_after = Twips(80)
 
     def cellule(self, cellule, largeur, fond):
         cellule.width = Twips(largeur)
@@ -144,17 +165,15 @@ class RenduWord:
         self.corps(principale)
 
     def une_colonne(self, doc):
-        d = self.d
-        if self.design.get("band"):
-            options = {"couleur": "#ffffff" if sombre(d["side"]) else "#1c232b",
-                       "trame": d["side"]}
+        d, style, apres = self.d, {}, 160
+        if self.design.get("band") or self.design.get("head"):
+            fond = d["side"] if self.design.get("band") else melange(d["accent"], 0.9)
+            style = {"couleur": "#ffffff" if sombre(fond) else "#1c232b", "trame": fond}
             apres = 200
-        else:
-            options, apres = {"couleur": d["accent"]}, 160
         self.portrait(doc)
-        self.identite(doc, **options)
-        style = options if self.design.get("band") else {}
-        self.para(doc, "  |  ".join(contacts(d)), apres=apres, **style)
+        self.identite(doc, **style)
+        filet = d["accent"] if self.design.get("bar") else None
+        self.para(doc, "  |  ".join(contacts(d)), apres=apres, filet=filet, **style)
         self.corps(doc)
         self.complements(doc, "#1c232b", d["accent"])
 

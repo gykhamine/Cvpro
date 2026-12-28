@@ -9,8 +9,8 @@ DESIGNS = [
     {"n": "Moderne", "side": "left", "fill": True, "round": True},
     {"n": "Élégant", "side": "right", "fill": True, "round": False, "serif": True},
     {"n": "Bandeau", "band": True, "round": False},
-    {"n": "Classique", "center": True, "round": True, "serif": True},
-    {"n": "Épuré", "margin": True, "round": True},
+    {"n": "Classique", "bar": True, "round": False, "serif": True},
+    {"n": "Épuré", "head": True, "round": True},
     {"n": "Chronologie", "side": "left", "timeline": True, "round": True},
 ]
 FIELDS = [("name", "Nom complet", False), ("title", "Titre / poste visé", False),
@@ -43,6 +43,11 @@ def apparence(d, design):
 
 def lignes(d, cle):
     return [s.strip() for s in (d.get(cle) or "").split("\n") if s.strip()]
+
+
+def sans_marque(s):
+    """Retire un tiret ou un point déjà tapé, pour ne pas doubler la puce."""
+    return s.strip().lstrip("-–•* ").strip()
 
 
 def rangees(d, cle):
